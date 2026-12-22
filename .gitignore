@@ -1,0 +1,40 @@
+# Local credentials and sessions
+.env
+.env.*
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.keychain*
+*.secret
+credentials.*
+secrets.*
+.dashboard-session*
+STOP
+session.lock
+launcher.lock
+
+# Trading data
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.csv
+*.jsonl
+run/
+logs/
+
+# Local builds and tools
+.DS_Store
+.venv/
+venv/
+env-v1-*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.vscode/
+.idea/
+dist/
+*.zip

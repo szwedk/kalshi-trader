@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Kalshi Trader · Bitcoin</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body>
+<header><nav>
+ <div class="brand"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path fill="currentColor" d="M0 25 8 5h6L6 25zM10 25 18 5h6l-8 20zM20 25l6-15 4 10-2 5z"/></svg>Kalshi Trader</div>
+ <span class="spacer"></span><span id="link" class="quiet"><i></i>Local on this Mac</span><button id="disconnect" hidden class="minor">Disconnect</button><button class="stop" id="quickStop" hidden>Stop trading</button>
+</nav></header>
+<main>
+ <div id="alert" role="alert" hidden></div>
+ <section id="welcome">
+   <div class="intro">
+    <div class="eyebrow">BITCOIN &nbsp; / &nbsp; PREDICTIONS</div>
+    <h1>Your Kalshi <br>trading desk<span>.</span></h1>
+    <p>Run a Bitcoin market maker on your Mac. Set one limit and follow orders and fills as they happen.</p>
+    <svg id="waves" viewBox="0 0 600 235" aria-hidden="true"></svg>
+   </div>
+   <div class="panel login">
+    <div class="line"><div class="flag">Real money</div><span class="quiet">Personal account</span></div>
+    <h2>Connect to Kalshi</h2>
+    <p>Use a dedicated Ed25519 key with <b>Read all data</b> and <b>Trade</b>. Turn off Full access and Transfers.</p>
+    <form id="login" autocomplete="off">
+    <label for="key">Kalshi API key ID</label>
+    <input required id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste only your key ID" maxlength="128">
+    <small>Choose your private key file in the Mac window that opens next. Never paste the file contents.</small>
+    <details id="extra"><summary>OpenAI API key <span>Optional</span></summary>
+     <input id="openai" type="password" placeholder="Restricted Responses key" aria-label="Optional OpenAI API key" autocomplete="off" maxlength="520">
+     <small>Optional market checks in One ticket mode. API usage costs extra. Continuous mode uses Kalshi alone.</small>
+    </details>
+    <button class="primary" id="connect" type="submit" disabled>Choose key file &amp; connect &nbsp; →</button>
+    </form>
+    <button type="button" hidden id="bootStop" class="stop">Stop automatic restart</button>
+    <p id="connectNote" class="hint" role="status">Connecting never submits an order.</p>
+    <a href="https://kalshi.com/account/profile" target="_blank" rel="noopener noreferrer">Manage keys at Kalshi</a>
+   </div>
+ </section>
+ <section id="desk" hidden>
+ <div class="line heading"><h1>Bitcoin</h1><div class="flag">Real money</div><span class="spacer"></span><span id="stamp" class="quiet"></span></div>
+ <div class="metrics panel">
+   <div><label>Available cash</label><strong id="cash">—</strong></div>
+   <div><label>Portfolio value</label><strong id="portfolio">—</strong></div>
+   <div><label>Open positions</label><strong id="positions">—</strong></div>
+   <div><label>Resting orders</label><strong id="orders">—</strong></div>
+ </div>
+ <div class="workspace">
+  <div class="left">
+   <section class="panel market"><div class="line"><h2>Market watch</h2><span id="fresh" class="quiet">Waiting for quotes</span></div>
+    <div id="books"></div>
+    <small>Best bids on both sides. Lines show observed YES bids over the last minute. A spread alone does not guarantee a profit.</small>
+   </section>
+   <section class="panel records">
+    <div id="tabs"><button data-tab="activity" class="selected">Activity</button><button data-tab="orders">Orders</button><button data-tab="positions">Positions</button><button data-tab="fills">Fills</button></div>
+    <div class="scroller" id="rows"></div><small id="limitNote"></small>
+   </section>
+  </div>
+  <div class="right">
+   <section class="panel controls">
+    <div class="line"><h2>Live trading</h2><span id="phase"></span></div>
+    <form id="settings">
+    <div id="strategy" role="group" aria-label="Trading mode">
+     <button type="button" id="auto" aria-pressed="true" class="selected">Continuous</button>
+     <button type="button" id="single" aria-pressed="false">One ticket</button>
+    </div>
+    <label>Markets</label>
+    <div id="modes"><button type="button" data-mode="fast">BTC 15m</button><button type="button" data-mode="pool">Incentive</button><button type="button" class="selected" data-mode="both">Both</button></div>
+    <label for="cap">Total limit <span>USD</span></label>
+    <input required id="cap" inputmode="decimal" placeholder="Enter up to $50" autocomplete="off" maxlength="5">
+    <small id="budgetHint">Split equally across the two markets. Unused funds stay unused.</small>
+    <div id="options">
+     <div class="choices">
+      <label class="check"><input type="checkbox" id="recycle">Reuse matched principal</label>
+      <small>Only verified YES and NO pairs release their cost. Total trading volume can exceed your limit.</small>
+      <label class="check"><input type="checkbox" id="resume">Resume after Mac login</label>
+      <small>Save the Kalshi key in your login Keychain. Only clean runs can resume automatically.</small>
+     </div>
+     <p class="risk">Real orders continue after you close this tab. A one-sided fill can lose its full cost. No automatic exit.</p>
+    </div>
+    <div id="duration"><label for="minutes">Incentive quote duration <span>min</span></label>
+    <input id="minutes" type="number" required min="1" step="1" max="10080" placeholder="1 to 10,080 minutes"></div>
+    <div id="gptBox" hidden><label class="check"><input type="checkbox" id="ai"> GPT market check</label>
+    <div id="callBox" hidden><small>GPT-6 Luna checks public quotes. API calls are billed separately, including before approval.</small><label for="calls">Maximum GPT requests</label><input type="number" id="calls" min="4" max="600" step="1" required value="20"></div></div>
+    <div class="engine" id="engine"></div>
+    <button type="button" id="startLive" class="primary" disabled>Start live trading</button>
+    <button type="submit" id="prepare" hidden class="primary">Review live orders &nbsp; →</button>
+    <small id="manualHint" hidden>Up to one YES order and one NO order per market per run. BTC 15m quotes expire in 30 seconds or less.</small>
+    </form>
+    <div id="ticket" hidden><div id="items"></div>
+     <p class="risk">One side can fill alone and lose its full cost. Fills stay in your account. There is no automatic exit.</p>
+     <label for="confirmation" id="phrase"></label>
+     <form id="sign"><input id="confirmation" required autocomplete="off" spellcheck="false" maxlength="12">
+     <button type="submit" id="authorize" class="primary" disabled>Submit real orders</button></form>
+     <small id="ttl"></small>
+    </div>
+    <section id="meter" hidden aria-live="polite">
+      <div class="smallLine"><span id="scope"></span><span id="cycles"></span></div>
+      <div class="remaining" id="remaining"></div><small id="metricName"></small>
+      <progress id="spent" max="100" value="0"></progress>
+      <div class="smallLine"><span>Limit used</span><b id="used"></b></div>
+      <div class="smallLine"><span>Reserved</span><b id="reserved"></b></div>
+      <div class="smallLine"><span>Original limit</span><b id="maximum"></b></div>
+      <small id="campaignNote"></small>
+      <div id="totals" hidden>
+        <div class="smallLine"><span>Filled premiums</span><b id="gross"></b></div>
+        <div class="smallLine"><span>Fees paid</span><b id="fees"></b></div>
+        <div class="smallLine"><span>Paired spread before fees</span><b id="spread"></b></div>
+        <div class="smallLine"><span>One-sided fill cost</span><b id="unmatched"></b></div>
+        <small>Verified cycles only. One-sided fills can lose their full cost. These figures exclude settlements and incentives.</small>
+      </div>
+    </section>
+    <div id="progress" role="status" hidden></div>
+    <button id="stop" class="stop" hidden>Stop &amp; cancel open quotes</button>
+    <form id="manual" hidden><label for="checked">Only after verifying in Kalshi that the expired attempts left no order, fill or position, type CHECKED</label>
+     <input id="checked" autocomplete="off" required><button class="stop" type="submit">Mark reviewed</button></form>
+    <button id="recover" class="stop" hidden>Check &amp; cancel previous quotes</button>
+   </section>
+   <p class="foot">Continuous mode runs in the background. Reopen with Start.command or use Stop.command to stop. An outage can leave orders live until expiry. Check <a href="https://kalshi.com/portfolio" target="_blank" rel="noopener noreferrer">Kalshi</a> directly.</p>
+  </div>
+ </div>
+ </section>
+</main>
+</body></html>
