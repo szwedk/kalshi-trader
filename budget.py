@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from decimal import Decimal, localcontext
 from sqlite3 import Row
 
+import markets
 import trade
 
 
@@ -37,6 +38,8 @@ def _units(value, scale=_UNIT):
 
 
 def _money(n):
+    if n < 0:
+        return "-" + _money(-n)
     digits = f"{n % _UNIT:06d}".rstrip("0").ljust(2, "0")
     return f"{n // _UNIT}.{digits}"
 
@@ -47,6 +50,9 @@ def _details(tickets):
     for t in tickets:
         _check(type(t) is trade.Ticket, "Invalid campaign ticket.")
         q = t.quote
+        _check(markets.qualifying_prices(q.yes, q.no), "New reservation fails the price or spread rules.")
+        _check(q.series != trade.POOL or markets.incentive_reachable(q.pool, q.target),
+               "One contract per side cannot reach the incentive minimum.")
         result.append(dict(ticker=q.ticker, series=q.series, count=t.count,
                            yes_cents=_units(q.yes, 100), no_cents=_units(q.no, 100),
                            seconds=t.duration))
@@ -54,6 +60,8 @@ def _details(tickets):
 
 
 def _validate_plan(items, mode):
+    # Validate the durable format, including older reservations made at a 1¢
+    # spread. Only new reservations pass through _details and its entry rules.
     _check(type(items) is list and 1 <= len(items) <= 2)
     total, seen = 0, set()
     for item in items:
@@ -227,6 +235,8 @@ class Budget:
                         remaining=_money(r["cap"]-r["used"]-r["reserved"]),
                         recycle=bool(r["recycle"]),
                         totals=None if r["gross"] is None else {k:_money(r[k]) for k in _TOTALS},
+                        downside=None if r["gross"] is None or r["reserved"] else
+                            _money(r["spread"] - r["fees"] - r["unmatched"]),
                         resume=bool(r["active"] and r["resume"] and not r["reserved"]),
                         account=r["account"], cycles=r["cycles"], reason=r["reason"], started=r["started"])
 

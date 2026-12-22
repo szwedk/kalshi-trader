@@ -11,6 +11,7 @@ import time
 
 import engine
 import kalshi_api
+import markets
 import scan_feed
 import trade
 import vault
@@ -119,11 +120,17 @@ def exposed_since(db, since):
     return {k for k,v in balances.items() if v}
 
 
+def _eligible(q, mode, blocked):
+    return (q.series in MODES[mode] and q.ticker not in blocked
+            and q.until >= time.time() + 150 and markets.qualifying_prices(q.yes, q.no)
+            and 1 - q.yes - q.no <= D(".05")
+            and (q.series != trade.POOL or markets.incentive_reachable(q.pool, q.target)))
+
+
 def pick(quotes, mode, last, blocked, remaining):
     """Select one pair at a time. Alternate eligible series when both are selected."""
     for q in sorted(quotes,key=lambda x:x.series == last):
-        if (q.series not in MODES[mode] or q.ticker in blocked or
-                q.until < time.time()+150 or not D(".01") <= 1-q.yes-q.no <= D(".05")):
+        if not _eligible(q, mode, blocked):
             continue
         t = trade.Ticket(q, 1, 30 if q.series == trade.FAST else 60)
         if t.reserved <= remaining:
@@ -220,9 +227,14 @@ class Runner:
         blocked = self.blocked | {r["ticker"] for r in account["positions"]+account["orders"]}
         ticket = pick(quotes,state["mode"],self.last,blocked,remaining)
         if ticket is None:
-            if remaining < MIN_START and quotes and any(
-                    q.series in MODES[state["mode"]] and q.ticker not in blocked for q in quotes):
+            if remaining < MIN_START and any(_eligible(q, state["mode"], blocked) for q in quotes):
                 return "Remaining budget is below the cost of an eligible pair."
+            if trade.POOL in MODES[state["mode"]] and any(
+                    q.series == trade.POOL and not markets.incentive_reachable(q.pool, q.target)
+                    for q in quotes):
+                self.publish("Skipping this incentive. One contract per side cannot reach the $1 payout. "
+                             "Waiting for another eligible quote.")
+                return None
             self.publish("Watching for the next eligible market. No orders working.")
             return None
         if self.gate.is_set():

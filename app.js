@@ -80,7 +80,8 @@ function books(s){
       return `<div class="book"><b class="instrument">${name}</b><div class="empty">${esc(reason)}</div></div>`;
     }
     latest=Math.max(latest,q.ts);
-    const label=series==="KXBTC15M"?`Closes in ${Math.max(0,Math.ceil((q.close-s.now)/60))} min`:`${usd(q.pool)} shared pool`;
+    const label=series==="KXBTC15M"?`Closes in ${Math.max(0,Math.ceil((q.close-s.now)/60))} min`:q.incentive_reachable
+      ? `${usd(q.pool)} shared pool` : "Continuous skips this pool · Below $1 payout minimum";
     return `<div class="book"><div class="instrument"><b>${name}</b><div class="ticker">${esc(q.ticker)}</div><small>${label}</small></div>
       <div class="chart">${chart(q)}<small>${fmt((1-q.yes-q.no)*100)}¢ gap</small></div>
       <div class="quote">YES<strong>${cents(q.yes)}</strong><small>× ${fmt(q.yes_size)}</small></div>
@@ -117,6 +118,7 @@ function review(t){
   id=t.id;el("confirmation").value="";
   el("items").innerHTML=t.items.map(r=>`<div class="ticketRow"><div>${esc(r.label)}</div><div class="ticker">${esc(r.ticker)}</div>
     <div class="line"><b class="positive">${r.count} YES × ${cents(r.yes)}</b><b class="warning">${r.count} NO × ${cents(r.no)}</b></div>
+    <small>Gross spread per matched pair ${cents(1-Number(r.yes)-Number(r.no))}</small>
     <small>Post only · Up to ${fmt(r.duration)}s · ${usd(r.reserve)} reserved</small><small>One side alone can lose ${usd(r.risk)}.</small>
     ${r.ceiling?`<small>Even a 100% share for this window is about ${usd(r.ceiling,4)} before payout rules. Assume no reward.</small>`:""}</div>`).join("")+
     `<div class="line ticketRow">Total reserved <strong>${usd(t.reserved)}</strong></div>
@@ -133,7 +135,7 @@ function render(s){
     el("extra").open=false;
     for(const item of ["cash","portfolio","orders","positions","stamp","phase","fresh","items",
         "rows","books","remaining","metricName","scope","cycles","used","reserved","maximum",
-        "campaignNote","progress","ttl","phrase","gross","fees","spread","unmatched"])txt(item,"");
+        "campaignNote","progress","ttl","phrase","gross","fees","spread","unmatched","downside"])txt(item,"");
     el("spent").value=0;
     show("meter",false);show("ticket",false);show("totals",false);
     setMode("both");selectTab(tab);
@@ -174,6 +176,8 @@ function render(s){
     txt("used",usd(c.used,6));txt("reserved",usd(c.reserved,6));txt("maximum",usd(c.cap));
     if(c.totals){
       for(const key of ["gross","fees","spread","unmatched"])txt(key,usd(c.totals[key],6));
+      txt("downside",c.downside==null?"Pending":usd(c.downside,6));
+      el("downside").classList.toggle("warning",Number(c.downside)<0);
       el("unmatched").classList.toggle("warning",Number(c.totals.unmatched)>0);
     }
     txt("campaignNote",c.active?(c.recycle?"Matched principal can be reused.":"All filled premiums count. No daily reset."):(c.reason||"Stopped."));
@@ -209,7 +213,7 @@ function setMode(m){
   if(auto){
     show("callBox",false);el("calls").disabled=true;
     txt("budgetHint","$1.03 to $50 for the entire run. No daily reset. Unfilled quotes release their reserve.");
-    txt("engine","Python · One contract per side. Repeats until Stop, the limit or a safety halt.");
+    txt("engine","One contract per side · 2–5¢ quoted spread. Repeats until Stop, the limit or a safety halt.");
     status();return;
   }
   txt("budgetHint",m==="both"?"Split equally across both markets. Unused funds stay unused.":"Your limit includes both sides and a fee reserve.");

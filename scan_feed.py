@@ -44,6 +44,7 @@ def _view(q, book, stamp):
                 yes=format(book.yes, ".2f"), no=format(book.no, ".2f"),
                 yes_size=format(book.yes_size, ".2f"), no_size=format(book.no_size, ".2f"),
                 until=q.until, close=q.close, pool=format(q.pool, "f"),
+                incentive_reachable=markets.incentive_reachable(q.pool, q.target),
                 period_seconds=q.period_seconds, ts=int(stamp))
 
 

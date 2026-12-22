@@ -62,7 +62,7 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(self.scan.issues, {})
         self.assertEqual(self.scan.books[1], dict(series=POOL, ticker=q[1].ticker,
                          label="Example", yes="0.40", no="0.58", yes_size="4.25", no_size="6.00",
-                         until=NOW+900, close=NOW+930, pool="80", period_seconds=500, ts=NOW))
+                         until=NOW+900, close=NOW+930, pool="80", incentive_reachable=False, period_seconds=500, ts=NOW))
         json.dumps(self.scan.books, allow_nan=False)
         self.calls.clear()
         self.advance(1)

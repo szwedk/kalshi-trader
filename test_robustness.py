@@ -156,7 +156,7 @@ class StopAndRestart(unittest.TestCase):
             self.authorized(db).reserve((self.ticket,))
         self.check_restart_blocked()
         with trade.journal(self.folder) as db:
-            self.assertEqual(budget.Budget(db).state()["reserved"], "1.03")
+            self.assertEqual(budget.Budget(db).state()["reserved"], "1.02")
 
     def test_crash_after_order_ack_never_reposts(self):
         with trade.journal(self.folder) as db:

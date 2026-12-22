@@ -121,7 +121,7 @@ class DashboardRun(unittest.TestCase):
         d=dashboard.Desk(self.db,self.root)
         self.assertEqual(d.phase,"offline")
         self.assertFalse(d.budget.state()["active"])
-        self.assertEqual(d.budget.state()["reserved"],"1.03")
+        self.assertEqual(d.budget.state()["reserved"],"1.02")
 
     def test_clean_restart_same_limit_stop_before_restore(self):
         self.authorize()

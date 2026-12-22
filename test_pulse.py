@@ -18,7 +18,7 @@ import pulse
 
 NOW = 1_800_000_000
 FAST = pulse.markets.Quote("KXBTC15M", "KXBTC15M-26DEC211845-45", "private label",
-                          2, D(".45"), D(".54"), NOW + 600, D(0))
+                          2, D(".51"), D(".47"), NOW + 600, D(0))
 POOL = replace(FAST, series="KXBTCPRICE", ticker="KXBTCPRICE-25000-26DEC27",
                pool=D(100), program_id="private program")
 
@@ -83,11 +83,11 @@ class PulseTests(unittest.TestCase):
 
     def test_static_public_snapshot_matches_classifier_allowlist(self):
         latest = self.sample_book(self.api, POOL)
-        obs = [replace(latest, yes=D(".46")), replace(latest, yes=D(".43")), latest]
+        obs = [replace(latest, yes=D(".52"), no=D(".46")), replace(latest, yes=D(".49")), latest]
         data = pulse.snapshot(POOL, obs)
         self.assertEqual(data, {
             "ticker": POOL.ticker, "mode": "incentive", "seconds_left": 600, "samples": 3,
-            "yes_cents": 45, "no_cents": 54, "yes_top": 9, "no_top": 11,
+            "yes_cents": 51, "no_cents": 47, "yes_top": 9, "no_top": 11,
             "yes_depth": 1200, "no_depth": 1532, "change_5s_cents": -1, "range_5s_cents": 3,
         })
         self.assertEqual(json.loads(pulse.gpt_api._snapshot(data)), data)
@@ -130,7 +130,7 @@ class PulseTests(unittest.TestCase):
         for t in range(3):
             self.tick(t)
         self.sample.side_effect = None
-        self.sample.return_value = replace(self.sample_book(self.api, FAST), yes=D(".43"), observed=3)
+        self.sample.return_value = replace(self.sample_book(self.api, FAST), yes=D(".49"), observed=3)
         self.assertEqual(self.tick(3), [])
         self.assertNotIn(FAST.ticker, self.loop.reviews)
         self.loop.start_watch()

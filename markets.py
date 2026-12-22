@@ -45,6 +45,25 @@ _POOL = "KXBTCPRICE"
 _CENT = Decimal("0.01")
 _LOW = Decimal("0.05")
 _HIGH = Decimal("0.95")
+MIN_SPREAD = Decimal("0.02")  # Gross USD per fully matched pair, before fees.
+
+
+def qualifying_prices(yes, no):
+    """Common entry rule for both quoting modes. Never apply it to old fills."""
+    return (all(isinstance(p, Decimal) and p.is_finite() and
+                _LOW <= p <= _HIGH and p % _CENT == 0 for p in (yes, no))
+            and 1 - yes - no >= MIN_SPREAD)
+
+
+def incentive_reachable(pool, target):
+    """Necessary condition for a sole one-pair bot to reach the $1 minimum.
+
+    Each side has at least target / 5 contracts with full weight. Even with
+    both bids scoring every second, our share is at most min(1, 5 / target).
+    This optimistic bound says nothing about fills or actual eligibility.
+    """
+    return (pool.is_finite() and target.is_finite() and target > 0
+            and pool >= 1 and 5 * pool >= target)
 
 
 def _check(ok, why):
@@ -188,8 +207,7 @@ def _book(client, prior, cutoff):
     _check(yes + no <= 1, "Crossed order book.")
     if min(prior.until, prior.close) < time.time() + cutoff:
         raise NoQuote("Too near market close or incentive end.")
-    if not (all(_LOW <= p <= _HIGH and p % _CENT == 0 for p in (yes, no))
-            and 1 - yes - no >= _CENT and min(ydepth, ndepth) >= max(1, prior.target)):
+    if not qualifying_prices(yes, no) or min(ydepth, ndepth) < max(1, prior.target):
         raise NoQuote("No qualifying pair of whole-cent bids with sufficient spread and depth.")
     return Book(yes, no, ysize, nsize, ydepth, ndepth, observed)
 
@@ -241,11 +259,15 @@ def _read(client, series, prior=None, periodic=False):
         _check(re.fullmatch(series + r"-[A-Z0-9-]{1,80}", ticker), "Invalid market ticker.")
         markets = [client.get("/markets/" + ticker)["market"]]
         _check(markets[0]["ticker"] == ticker, "Unexpected market returned.")
-    # Prefer the earliest close with an in-range quote. Only a full, fresh book can qualify.
+    # Keep other markets visible for manual review if no reachable pool qualifies.
     def rank(m):
         bid = _number(m["yes_bid_dollars"])
         other = _number(m["no_bid_dollars"])
-        return (min(bid, other) < _LOW, _stamp(m["close_time"]), abs(bid - other), m["ticker"])
+        program = programs.get(m["ticker"])
+        reachable = series == _FAST or (program and incentive_reachable(
+            _number(program["period_reward"]) / 10000, _number(program["target_size_fp"])))
+        return (not reachable, min(bid, other) < _LOW, _stamp(m["close_time"]),
+                abs(bid - other), m["ticker"])
 
     events = {}
     for m in (sorted(markets, key=rank) if ticker is None else markets):

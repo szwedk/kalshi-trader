@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from unittest.mock import patch
 
-from markets import Book, NoQuote, discover, refresh, revalidate, sample
+from markets import Book, NoQuote, discover, incentive_reachable, refresh, revalidate, sample
 
 
 NOW = 1800000000
@@ -74,6 +74,32 @@ class Quotes(unittest.TestCase):
                          (Decimal(".40"), Decimal(".58"), 100, 1000))
         self.assertEqual((q.period_seconds, q.until, q.close), (WEEK, NOW + WEEK-500, NOW + 2*WEEK))
         self.assertEqual(refresh(self.data, q), q)
+
+    def test_one_contract_payout_bound(self):
+        q = discover(self.data, POOL)
+        self.assertFalse(incentive_reachable(q.pool, q.target))
+        self.assertFalse(incentive_reachable(Decimal("199.9999"), q.target))
+        self.assertTrue(incentive_reachable(Decimal("200"), q.target))
+        self.assertFalse(incentive_reachable(Decimal(".99"), Decimal("1")))
+        self.assertFalse(incentive_reachable(q.pool, Decimal(0)))
+        self.assertFalse(incentive_reachable(Decimal("NaN"), q.target))
+
+    def test_reachable_pool_preferred_despite_later_expiry(self):
+        other = dict(self.data.market, ticker=self.data.event["event_ticker"]+"-27FEB28",
+                     close_time=iso(3*WEEK))
+        program = dict(self.data.program, id="other", market_ticker=other["ticker"],
+                       period_reward=2500000)
+        get = self.data.get
+        def response(path, **params):
+            if path == "/markets":
+                return {"markets": [self.data.market, other]}
+            if path == "/incentive_programs":
+                return {"incentive_programs": [self.data.program, program]}
+            if path == "/markets/" + other["ticker"] + "/orderbook":
+                return {"orderbook_fp": self.data.book}
+            return get(path, **params)
+        with patch.object(self.data, "get", side_effect=response):
+            self.assertEqual(discover(self.data, POOL).ticker, other["ticker"])
 
     def test_fast_market_without_program(self):
         data = PublicData(FAST)
@@ -152,10 +178,19 @@ class Quotes(unittest.TestCase):
         with patch.object(self.data, "get", side_effect=RuntimeError("Stale Kalshi order book.")):
             self.assertRaisesRegex(RuntimeError, "Stale", sample, self.data, q)
 
-    def test_one_cent_spread_and_exact_cent_prices(self):
+    def test_two_cent_spread_required_at_discovery_and_recheck(self):
+        for series in (FAST, POOL):
+            with self.subTest(series=series):
+                data = PublicData(series)
+                q = discover(data, series)
+                self.assertEqual(1 - q.yes - q.no, Decimal(".02"))
+                data.book["no_dollars"][0][0] = "0.5900"
+                self.assertRaises(NoQuote, sample, data, q)
+                self.assertRaises(NoQuote, revalidate, data, q)
+                self.assertRaises(ValueError, discover, data, series)
+
+    def test_exact_cent_prices_and_bounds(self):
         data = self.data
-        data.book["no_dollars"][0][0] = "0.5900"
-        self.assertEqual(discover(data, POOL).no, Decimal(".59"))
         for price in ("0.6000", "0.6100", "0.5790", "0.0400", "NaN"):
             with self.subTest(price=price):
                 data.book["no_dollars"][0][0] = price

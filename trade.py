@@ -80,6 +80,7 @@ class Ticket:
 
     def requests(self, now):
         q = self.quote
+        require(markets.qualifying_prices(q.yes, q.no), "Ticket prices fail the minimum spread or price rules.")
         expiry = min(now + self.duration, q.until - 120)
         require(expiry >= now + 20, "Too close to contract close or program end.")
         result = []
@@ -104,9 +105,8 @@ def plan(quotes, cap, minutes=1):
     result = []
     for q in quotes:
         require(q.series in (FAST, POOL) and q.ticker.startswith(q.series + "-")
-                and all(D(".05") <= price <= D(".95") and price == price.quantize(CENT)
-                        for price in (q.yes, q.no)) and q.yes + q.no <= D(".99"),
-                "Quote outside allowed bounds or spread below one cent.")
+                and markets.qualifying_prices(q.yes, q.no),
+                f"Quote outside allowed bounds or spread below ${markets.MIN_SPREAD}.")
         # Split equally. Never recycle proceeds or shift unused funds between markets.
         count = int((cap / len(quotes)) // (q.yes + q.no + PAIR_BUFFER))
         require(count > 0, "Limit too small for one pair per market with reserves.")

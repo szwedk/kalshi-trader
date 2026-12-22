@@ -46,7 +46,7 @@
   <div class="left">
    <section class="panel market"><div class="line"><h2>Market watch</h2><span id="fresh" class="quiet">Waiting for quotes</span></div>
     <div id="books"></div>
-    <small>Best bids on both sides. Lines show observed YES bids over the last minute. A spread alone does not guarantee a profit.</small>
+    <small>Minimum spread is 2¢ per fully matched pair, before fees. One side can fill alone. Lines show the last minute of YES bids.</small>
    </section>
    <section class="panel records">
     <div id="tabs"><button data-tab="activity" class="selected">Activity</button><button data-tab="orders">Orders</button><button data-tab="positions">Positions</button><button data-tab="fills">Fills</button></div>
@@ -104,7 +104,8 @@
         <div class="smallLine"><span>Fees paid</span><b id="fees"></b></div>
         <div class="smallLine"><span>Paired spread before fees</span><b id="spread"></b></div>
         <div class="smallLine"><span>One-sided fill cost</span><b id="unmatched"></b></div>
-        <small>Verified cycles only. One-sided fills can lose their full cost. These figures exclude settlements and incentives.</small>
+        <div class="smallLine"><span>If all unmatched fills lose</span><b id="downside"></b></div>
+        <small>This scenario subtracts fees and all one-sided costs from paired spread. It excludes settlements and rewards. Pending orders can change the result.</small>
       </div>
     </section>
     <div id="progress" role="status" hidden></div>

@@ -15,7 +15,7 @@ stop() {
 
 # Use a native CPython where possible, including python.org universal builds.
 base=""
-for candidate in /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3 /usr/bin/python3; do
+for candidate in /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3 /opt/homebrew/opt/python@3.14/bin/python3.14 /usr/local/opt/python@3.14/bin/python3.14 /opt/homebrew/opt/python@3.13/bin/python3.13 /usr/local/opt/python@3.13/bin/python3.13 /usr/bin/python3; do
     [[ -x "$candidate" ]] || continue
     if tag=$("$candidate" -I -B -c '
 import platform, sys, sysconfig, venv

@@ -14,9 +14,9 @@ from unittest.mock import patch
 import trade as t
 
 NOW = 1800000000
-FAST = t.markets.Quote(t.FAST, "KXBTC15M-OFFLINE-00", "test", 2, D(".52"), D(".47"), NOW+500, D(0))
+FAST = t.markets.Quote(t.FAST, "KXBTC15M-OFFLINE-00", "test", 2, D(".51"), D(".47"), NOW+500, D(0))
 POOL = t.markets.Quote(t.POOL, "KXBTCPRICE-40000-OFFLINE", "test", 2, D(".19"), D(".79"),
-                       NOW+300000, D(100), 604800, NOW+800000)
+                       NOW+300000, D(100), 604800, NOW+800000, target=D(250))
 CAP = D("5")
 
 
@@ -100,12 +100,13 @@ class SessionTests(unittest.TestCase):
         self.assertRaises(t.Halt,t.plan,[FAST,POOL],D("1"))
         self.assertRaises(t.Halt,t.plan,[FAST],D("50.01"))
         self.assertRaises(t.Halt,t.plan,[FAST,FAST],CAP)
-        self.assertRaises(t.Halt,t.plan,[replace(FAST,yes=D(".521"))],CAP)
+        self.assertRaises(t.Halt,t.plan,[replace(FAST,yes=D(".501"))],CAP)
         self.assertRaises(t.Halt,t.plan,[replace(FAST,no=D(".48"))],CAP)
+        self.assertRaises(t.Halt,t.plan,[replace(FAST,no=D(".49"))],CAP)
         self.assertRaises(t.Halt,t.plan,[POOL],CAP,10081)
 
     def test_every_cent_under_cap_for_both(self):
-        for cents in range(206,5001):
+        for cents in range(204,5001):
             cap = D(cents)/100
             tickets = t.plan([FAST,POOL],cap)
             self.assertTrue(all(0 < q.reserved <= cap/2 for q in tickets))
@@ -115,7 +116,7 @@ class SessionTests(unittest.TestCase):
         first, second = self.tickets
         ask,bid = first.requests(NOW)
         self.assertEqual((ask["side"],ask["price"]), ("ask","0.5300"))
-        self.assertEqual((bid["side"],bid["price"]), ("bid","0.5200"))
+        self.assertEqual((bid["side"],bid["price"]), ("bid","0.5100"))
         self.assertTrue(all(p["post_only"] and p["cancel_order_on_pause"]
                             and p["expiration_time"] == NOW+30 for p in (ask,bid)))
         self.assertEqual(second.requests(NOW)[0]["expiration_time"],NOW+60)

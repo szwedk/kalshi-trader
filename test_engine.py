@@ -69,7 +69,7 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(all(o.status == "canceled" for o in orders))
         self.assertTrue(all(p["post_only"] and p["cancel_order_on_pause"] for p in self.api.created))
         self.assertEqual(self.waits, [1])
-        self.assertEqual(self.books[0], dict(ticker=FAST.ticker, yes="0.5200", no="0.4700",
+        self.assertEqual(self.books[0], dict(ticker=FAST.ticker, yes="0.5100", no="0.4700",
                                              yes_size="100", no_size="40", ts=NOW))
         self.assertTrue(all(set(b) == set(self.books[0]) for b in self.books))
         self.assertFalse(trade.recover(self.api, self.db))
@@ -96,7 +96,7 @@ class EngineTests(unittest.TestCase):
         self.assertFalse(self.api.created)
 
     def test_skip_moved_market_never_reallocate(self):
-        self.refresh.side_effect = lambda api, q: replace(q, yes=D(".51")) if q == FAST else q
+        self.refresh.side_effect = lambda api, q: replace(q, yes=D(".50")) if q == FAST else q
         orders = self.session(FAST, POOL)
         self.assertEqual([(o.ticker, o.payload["count"]) for o in orders], [(POOL.ticker, "2.00")] * 2)
 
@@ -121,7 +121,7 @@ class EngineTests(unittest.TestCase):
     def test_change_between_legs(self):
         def moved(api, q):
             b = self.book(api, q)
-            return replace(b, yes=D(".51")) if api.created else b
+            return replace(b, yes=D(".52")) if api.created else b
         self.sample.side_effect = moved
         self.assertEqual(len(self.session()), 1)
         self.assertEqual(self.api.canceled, ["offline-1"])
@@ -263,7 +263,7 @@ class EngineTests(unittest.TestCase):
         self.api.on_read = fill
         orders = self.session()
         self.assertEqual([o.status for o in orders], ["executed", "executed"])
-        self.assertIn("net after fees USD +0.040000", str(self.messages))
+        self.assertIn("net after fees USD +0.080000", str(self.messages))
         self.assertNotIn("UNVERIFIED", str(self.messages))
         self.assertFalse(self.api.canceled)
 

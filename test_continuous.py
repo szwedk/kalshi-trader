@@ -118,16 +118,43 @@ class ContinuousTests(unittest.TestCase):
             return c.pick([q], "both", None, set(), D(amount))
         self.assertIsNone(pick(replace(FAST, until=NOW+149)))
         self.assertIsNotNone(pick(replace(FAST, until=NOW+150)))
-        self.assertIsNone(pick(replace(FAST, no=D(".48"))))
-        self.assertIsNone(pick(replace(FAST, no=D(".42"))))
-        self.assertEqual(pick(replace(FAST, no=D(".43")), ".99").reserved, D(".99"))
-        self.assertIsNone(pick(FAST, "1.02"))
-        self.assertEqual(pick(FAST, "1.03").reserved, D("1.03"))
+        self.assertIsNone(pick(replace(FAST, no=D(".49"))))
+        self.assertIsNone(pick(replace(FAST, no=D(".43"))))
+        self.assertEqual(pick(replace(FAST, no=D(".44")), ".99").reserved, D(".99"))
+        self.assertIsNone(pick(FAST, "1.01"))
+        self.assertEqual(pick(FAST, "1.02").reserved, D("1.02"))
+
+    def test_unreachable_payout_never_reserves_or_submits(self):
+        self.r.start(self.config)
+        before = self.b.state()
+        self.d.quotes = [replace(POOL, target=D("1000"))]
+        self.assertIsNone(self.r.step())
+        self.assertEqual(self.b.state(), before)
+        self.assertIn("$1 payout", self.d.detail)
+        self.assertFalse(self.api.created)
+        self.revalidate.assert_not_called()
+        self.d.quotes.append(FAST)
+        self.r.last = trade.FAST
+        self.assertIsNone(self.r.step())
+        self.assertEqual([p["ticker"] for p in self.api.created], [FAST.ticker]*2)
+
+    def test_one_cent_is_skipped_before_reservation_two_cents_can_quote(self):
+        self.r.start(self.config)
+        before = self.b.state()
+        self.d.quotes = [replace(q, yes=q.yes+D(".01")) for q in (FAST, POOL)]
+        self.assertIsNone(self.r.step())
+        self.assertEqual(self.b.state(), before)
+        self.assertFalse(self.api.created)
+        self.revalidate.assert_not_called()
+        self.d.quotes = [self.d.quotes[0], POOL]
+        self.assertIsNone(self.r.step())
+        self.assertEqual([p["ticker"] for p in self.api.created], [POOL.ticker]*2)
+        self.assertEqual(self.b.state()["totals"]["spread"], "0.02")
 
     def test_actual_cycle_per_series_with_verified_receipts_and_budget(self):
         self.r.start(self.config)
         self.r.step()
-        self.assertEqual(self.b.state()["used"], "0.99")
+        self.assertEqual(self.b.state()["used"], "0.98")
         self.assertNotIn("account", self.d.campaign)
         self.r.step()
         self.assertEqual([p["ticker"] for p in self.api.created], [FAST.ticker]*2+[POOL.ticker]*2)
@@ -136,7 +163,7 @@ class ContinuousTests(unittest.TestCase):
         self.assertEqual(set(self.api.fill_reads), set(self.api.orders))
         self.assertIn("net after fees", str(self.d.logs))
         self.assertEqual(self.b.state()["cycles"], 2)
-        self.assertEqual(self.b.state()["remaining"], "3.03")
+        self.assertEqual(self.b.state()["remaining"], "3.04")
         self.assertEqual(self.b.state()["reserved"], "0.00")
         self.assertFalse(c.exposed_since(self.d.db, NOW))
         self.assertFalse(c.unresolved(self.d.db))
@@ -200,7 +227,7 @@ class ContinuousTests(unittest.TestCase):
         state = self.b.state()
         self.assertFalse(state["active"])
         self.assertEqual(state["cycles"], 1)
-        self.assertEqual(state["remaining"], "0.04")
+        self.assertEqual(state["remaining"], "0.05")
         self.assertEqual(self.d.phase, "idle")
         self.assertFalse(self.d.error)
         self.assertFalse(self.vault.mock_calls)
@@ -212,7 +239,7 @@ class ContinuousTests(unittest.TestCase):
         self.assertEqual(len(self.api.created), 2)
         state = self.b.state()
         self.assertFalse(state["active"])
-        self.assertEqual(state["reserved"], "1.03")
+        self.assertEqual(state["reserved"], "1.02")
         self.assertEqual(state["cycles"], 0)
 
     def test_unknown_submission_enters_recovery(self):

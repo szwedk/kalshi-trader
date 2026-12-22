@@ -16,7 +16,7 @@ spec.loader.exec_module(gpt)
 
 KEY = "sk-offline-fixture-only"
 PUBLIC = {
-    "ticker": "KXBTC15M-26DEC211845-45", "mode": "15m", "yes_cents": 45, "no_cents": 54,
+    "ticker": "KXBTC15M-26DEC211845-45", "mode": "15m", "yes_cents": 51, "no_cents": 47,
     "yes_top": 10, "no_top": 15, "yes_depth": 800, "no_depth": 850,
     "seconds_left": 125, "change_5s_cents": -1, "range_5s_cents": 2, "samples": 6,
 }
@@ -92,7 +92,7 @@ class PublicConditionsTests(unittest.TestCase):
         for change in ({"already_quoting": True}, {"balance": 1000}, {"order_id": "private"},
                        {"yes_top": KEY}, {"no_top": True}, {"yes_depth": -1}, {"samples": 7},
                        {"mode": "incentive"}, {"ticker": PUBLIC["ticker"] + " extra text"},
-                       {"yes_cents": 50}, {"range_5s_cents": 0}):
+                       {"yes_cents": 53}, {"range_5s_cents": 0}):
             with self.subTest(change=change), self.assertRaises(gpt.JudgeError):
                 self.judge.decide({**PUBLIC, **change})
         self.transport.assert_not_called()
